@@ -84,7 +84,7 @@ button:focus-visible,label:focus-within{outline:3px solid var(--sky);outline-off
 </style>
   <details class="card set"><summary><span>せってい</span><small id="setSum"></small></summary><div id="settings"></div></details>
   <button class="start" id="startBtn">スタート</button>
-  <p class="note">ないぞうの<ruby>曲<rt>きょく</rt></ruby>は、どれも<ruby>著作権<rt>ちょさくけん</rt></ruby>の<ruby>切<rt>き</rt></ruby>れたメロディ（<ruby>歌詞<rt>かし</rt></ruby>はつかっていません）を、このページの中で<ruby>音<rt>おと</rt></ruby>にしています。iPhoneでは、マナーモードだと<ruby>音<rt>おと</rt></ruby>が<ruby>出<rt>で</rt></ruby>ないことがあります。<br>キーボード：1れつ スペース ／ 2れつ F J ／ 3れつ F スペース J ／ 4れつ D F J K ／ 5れつ D F スペース J K、Esc で<ruby>一時<rt>いちじ</rt></ruby>ていし</p>
+  <p class="note">ないぞうの<ruby>曲<rt>きょく</rt></ruby>は、「ノリノリ」（このゲームのためのオリジナル<ruby>曲<rt>きょく</rt></ruby>）のほかは、<ruby>著作権<rt>ちょさくけん</rt></ruby>の<ruby>切<rt>き</rt></ruby>れたメロディ（<ruby>歌詞<rt>かし</rt></ruby>はつかっていません）を、このページの中で<ruby>音<rt>おと</rt></ruby>にしています。iPhoneでは、マナーモードだと<ruby>音<rt>おと</rt></ruby>が<ruby>出<rt>で</rt></ruby>ないことがあります。<br>キーボード：1れつ スペース ／ 2れつ F J ／ 3れつ F スペース J ／ 4れつ D F J K ／ 5れつ D F スペース J K、Esc で<ruby>一時<rt>いちじ</rt></ruby>ていし</p>
 </main>
 
 <style>
@@ -134,7 +134,14 @@ const kaeruC=[[48,4],[48,4],[48,4],[48,4],[48,4],[48,4],[48,4],[55,2],[48,2]];
 const P=(ps,ds)=>ps.map((p,i)=>[p,ds[i]]);
 const hE=[.5,.5,.5,.5,.5,.5,.5,.5,.5,.5,.5,.5,2],hF=[.5,.5,.5,.5,.5,.5,1,.5,.5,.5,.5,2];
 const hina=[...P([76,76,76,74,76,76,81,77,76,76,77,77,76],hE),...P([72,72,72,71,72,72,76,72,71,71,72,71,69],hE),...P([81,81,83,81,77,76,72,76,76,81,77,76],hF),...P([72,71,69,71,72,76,81,77,76,72,71,69],hF)];
+const nA=[[76,.5],[79,.5],[79,1],[76,.5],[79,.5],[84,1],[83,.5],[81,.5],[79,1],[74,.5],[79,.5],[83,1],[81,.5],[84,.5],[84,1],[81,.5],[79,.5],[76,1]];
+const nA4=[[77,.5],[81,.5],[84,.5],[81,.5],[79,.5],[77,.5],[76,1]];
+const nA2=[[79,.5],[84,.5],[84,1],[79,.5],[84,.5],[86,1],[83,.5],[83,.5],[81,1],[79,.5],[81,.5],[83,1],[84,.5],[81,.5],[84,.5],[88,.5],[84,1],[81,1],[81,.5],[77,.5],[81,.5],[84,.5],[83,1],[79,1]];
+const nB=[[84,1],[84,.5],[81,.5],[77,1],[81,1],[83,1],[83,.5],[79,.5],[74,1],[79,1],[84,1],[84,.5],[79,.5],[76,1],[79,1],[81,.5],[84,.5],[88,1],[86,.5],[84,.5],[83,1]];
+const norinori=[...nA,...nA4,...nA2,...nB,...nA,[81,.5],[77,.5],[81,.5],[84,.5],[83,1],[79,1],[84,4]];
+const norC=[48,55,57,53,48,55,57,53,53,55,48,57,48,55,57,53,48].map(r=>[r,4]);
 const SONGS=[
+ {id:'norinori',name:'ノリノリ',bpm:128,drums:true,col:'#ff7a2f',mel:norinori,ch:norC},
  {id:'sakura',name:'さくらさくら',bpm:84,col:'#ffb3c9',
   mel:[...sk1,...sk2,...sk3,...sk2,...sk3,...sk1,[64,1],[65,1],[71,.5],[69,.5],[65,1],[64,4]],ch:[...rep([[57,4]],13),[52,4]]},
  {id:'chocho',name:'ちょうちょう',bpm:120,col:'#ffb21e',
@@ -231,6 +238,8 @@ function bells(t,v){
   const s=ac.createBufferSource(),h=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noise;h.type='highpass';h.frequency.value=6500;
   g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);s.connect(h).connect(g).connect(master);s.start(t);s.stop(t+.2);srcs.push(s);
 }
+function kick(t){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(160,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);g.gain.setValueAtTime(.7,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g).connect(master);o.start(t);o.stop(t+.25);srcs.push(o)}
+function snare(t){const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noise;f.type='bandpass';f.frequency.value=1900;g.gain.setValueAtTime(.32,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);s.connect(f).connect(g).connect(master);s.start(t);s.stop(t+.2);srcs.push(s);tone(t,190,.08,'triangle',.2)}
 function stopAll(){for(const s of srcs){try{s.stop()}catch(e){}}srcs=[]}
 
 /* ---------- custom file: onset detection ---------- */
@@ -322,6 +331,7 @@ function start(){
     for(const [p,d] of song.mel){tone(G.t0+b*spb,mf(p),Math.min(d*spb+.35,1.6),'triangle',.3);tone(G.t0+b*spb,mf(p+12),.35,'sine',.07);b+=d}
     b=0;for(const [r,d] of song.ch){if(r)for(let x=0;x<d;x+=st){const t=G.t0+(b+x)*spb,L=Math.min(st,d-x)*spb;tone(t,mf(r-12),L,'triangle',.2);tone(t,mf(r+7),L*.8,'sine',.05)}b+=d}
     if(song.bells)for(let i=0;i<b;i++)bells(G.t0+i*spb,i%2?.12:.2);
+    if(song.drums)for(let i=0;i<b;i++){const t=G.t0+i*spb;if(i%2)snare(t);else kick(t);bells(t+spb/2,.07);if(i%4===3)kick(t+spb*.75)}
   }
   $('#menu').hidden=true;$('#game').hidden=false;$('#resOv').hidden=true;$('#pauseOv').hidden=true;
   document.body.style.overflow='hidden';resize();raf=requestAnimationFrame(loop);
