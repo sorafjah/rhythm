@@ -284,25 +284,61 @@ function fitGrid(peaks,bpm,first){
 }
 $('#aiBtn').addEventListener('click',async()=>{
   const b=$('#aiBtn'),st=$('#fileStat');if(!custom||!sampleFn)return;
-  b.disabled=true;st.textContent='Claude が曲のリズムをしらべています…（10びょうほど）';
-  const c=custom,top=[...c.peaks].sort((a,b)=>b.s-a.s).slice(0,450).sort((a,b)=>a.t-b.t);
-  const data=top.map(p=>p.t.toFixed(2)+':'+p.s.toFixed(2)).join(' ');
-  const prompt=`あなたは音楽のリズム解析の専門家です。ある曲（長さ ${c.buf.duration.toFixed(1)} 秒）から、音の立ち上がり（オンセット）を検出しました。各項目は「時刻(秒):強さ(0〜1)」です。
-${data}
+  b.disabled=true;const c=custom;
+  try{
+    /* 1. テンポと拍の位置 */
+    st.textContent='Claude が曲のテンポをしらべています…（1/2）';
+    const top=[...c.peaks].sort((a,b)=>b.s-a.s).slice(0,450).sort((a,b)=>a.t-b.t);
+    const r=await sampleFn.json(`あなたは音楽のリズム解析の専門家です。ある曲（長さ ${c.buf.duration.toFixed(1)} 秒）から、音の立ち上がり（オンセット）を検出しました。各項目は「時刻(秒):強さ(0〜1)」です。
+${top.map(p=>p.t.toFixed(2)+':'+p.s.toFixed(2)).join(' ')}
 
 この情報から、曲のテンポ(BPM, 60〜200)と、最初の拍の時刻(秒)を推定してください。強いオンセットが一定間隔で並ぶところを拍とみなし、ハーフ/ダブルテンポのとりちがえに注意して、手拍子しやすいテンポを選んでください。
-JSON だけを返してください: {"bpm": 数値, "firstBeat": 数値}`;
-  try{
-    const r=await sampleFn.json(prompt,{modelTier:'default'});
+JSON だけを返してください: {"bpm": 数値, "firstBeat": 数値}`,{modelTier:'default'});
     let bpm=+r.bpm,first=+r.firstBeat;
     if(!(bpm>=50&&bpm<=220)||!isFinite(first))throw new Error('bad');
     while(bpm<75)bpm*=2;while(bpm>190)bpm/=2;
     const g=fitGrid(top,bpm,Math.max(0,first));
     c.grid={bpm:g.bpm,first:g.first};
-    st.textContent='ととのえました！ テンポ '+Math.round(g.bpm)+' で、ボールを拍にそろえます。';b.hidden=true;
+    /* 2. れつの並べ方と、かんたん譜面 */
+    st.textContent='Claude が譜面をつくっています…（2/2）';
+    const sm=[...c.peaks].map(p=>p.s).sort((x,y)=>x-y)[Math.floor(c.peaks.length*.95)]||1,q9=v=>Math.max(0,Math.min(9,Math.round(v/sm*9)));
+    const spb=60/g.bpm,cs=c.peaks.map(p=>p.c).sort((x,y)=>x-y),hb=v=>Math.min(9,Math.floor(cs.filter(x=>x<v).length/cs.length*10));
+    const enc=sel=>sel.map(n=>((n.t-g.first)/spb).toFixed(2).replace(/\.?0+$/,'')+'/'+hb(n.c)+'/'+Math.max(1,q9(n.s))).join(' ');
+    const nSel=gridSel(c,1),hSel=gridSel(c,2),nb=Math.floor((c.buf.duration-g.first)/spb);
+    const beats=[];for(let k=0;k<=nb;k++){const t=g.first+k*spb;let m=0;for(const p of c.peaks)if(Math.abs(p.t-t)<.06&&p.s>m)m=p.s;beats.push(q9(m))}
+    const d=await sampleFn.json(`あなたはリズムゲームの譜面デザイナーです。特別支援学級の中学生が、スマホで遊びます。曲はテンポ ${Math.round(g.bpm)}、全 ${nb+1} 拍（4拍で1小節、拍番号は0から）。
+れつは左から 0〜4 の5段階で考えてください（実際には1〜5れつに縮めて使います。0=いちばん左、4=いちばん右）。
+
+【拍ごとの音の強さ（0〜9、拍0から順に）】
+${beats.join('')}
+
+【ふつう譜面のノーツ】「拍位置/音の高さ(0低〜9高)/強さ(1〜9)」を時間順に ${nSel.length} 個
+${enc(nSel)}
+
+【むずかしい譜面のノーツ】同じ形式で ${hSel.length} 個
+${enc(hSel)}
+
+やってほしいこと:
+1. easy（かんたん譜面）: 初めての子でもできるように、拍番号を選んでください。基本は1小節に1つ（小節の頭＝拍番号が4の倍数、の強い拍）。盛り上がる所だけ1小節に2つ（1拍目と3拍目）まで。ノーツどうしは必ず2拍以上あける。音が弱い所（強さ0〜2が続く所）はおやすみ。れつは真ん中(2)を中心に、となりへ1つずつゆっくり動かす。
+2. normal と hard: 与えたノーツそれぞれに、れつ(0〜4)を1文字ずつ付けてください。文字数はノーツの数と必ず同じにすること。
+   ・音が高いほど右、低いほど左を基本に、メロディの上がり下がりが見えるように。
+   ・同じれつが4回以上つづかないように。左右に大きく飛ぶのは強い音のときだけ。
+   ・同じフレーズがくり返されたら、同じ並べ方をくり返す（覚えて楽しめるように）。
+   ・盛り上がる所は左右に広く、静かな所は真ん中寄りに。
+JSON だけを返してください: {"easy":[[拍番号,れつ],...],"normal":"0〜4の数字の列","hard":"0〜4の数字の列"}`,{modelTier:'complex'});
+    const clean=(str,n)=>{str=String(str||'').replace(/[^0-4]/g,'');if(str.length<n*.8)return null;while(str.length<n)str+=str[str.length-1]||'2';return str.slice(0,n)};
+    const nv=clean(d.normal,nSel.length),hv=clean(d.hard,hSel.length);
+    let ez=(Array.isArray(d.easy)?d.easy:[]).map(x=>[Math.round(+x[0]),Math.max(0,Math.min(4,Math.round(+x[1])))]).filter(x=>x[0]>=0&&x[0]<=nb&&isFinite(x[1])).sort((x,y)=>x[0]-y[0]);
+    ez=ez.filter((x,i)=>i===0||x[0]-ez[i-1][0]>=2);
+    c.design={easy:ez.length>=6?ez.map(([k,v])=>({t:g.first+k*spb,v})):null,
+      normal:nv?nSel.map((n,i)=>({t:n.t,v:+nv[i]})):null,hard:hv?hSel.map((n,i)=>({t:n.t,v:+hv[i]})):null};
+    const ok=['easy','normal','hard'].filter(k=>c.design[k]).length;
+    st.textContent=ok?'ととのえました！ テンポ '+Math.round(g.bpm)+'。かんたんは1小節に1〜2こ、れつは Claude がならべました。':'テンポだけととのえました（れつはいつもどおり）。';
+    b.hidden=true;
   }catch(e){
-    st.textContent=e&&e.code==='rate_limited'?'いまは Claude がいそがしいようです。しばらくしてからためしてください。':'ととのえられませんでした。このままでもあそべます。';
-    b.disabled=false;if(e&&e.code==='not_granted')b.hidden=true;
+    st.textContent=e&&e.code==='rate_limited'?'いまは Claude がいそがしいようです。しばらくしてからためしてください。':(c.grid?'テンポだけととのえました（れつはいつもどおり）。':'ととのえられませんでした。このままでもあそべます。');
+    if(c.grid)b.hidden=true;else b.disabled=false;
+    if(e&&e.code==='not_granted')b.hidden=true;
   }
 });
 
@@ -319,20 +355,29 @@ function builtinChart(song,lanes,level,tempo){
   for(let i=notes.length-1;i>0;i--){for(let j=i-1;j>=0&&notes[i].t-notes[j].t<.12;j--)if(notes[j].lane===notes[i].lane){notes.splice(i,1);break}}
   return {notes,spb:spb*bu,end:b*spb+1.5};
 }
-function customChart(c,lanes,level){
+function gridSel(c,level){
   const cfg=[{thr:.35,gap:.5},{thr:.2,gap:.28},{thr:.1,gap:.16}][level];
   let sel=[];
   const pick=thr=>{sel=[];for(const p of c.peaks){if(p.s<thr)continue;const L=sel[sel.length-1];if(L&&p.t-L.t<cfg.gap){if(p.s>L.s)sel[sel.length-1]=p;continue}sel.push(p)}};
   pick(cfg.thr);if(sel.length<c.buf.duration/(cfg.gap*6))pick(cfg.thr/3);
-  let spb=.5;
   if(c.grid){ // 拍にそろえる
-    spb=60/c.grid.bpm;const sub=spb/[1,2,4][level],tol=Math.min(.09,sub*.35),out=[];
+    const spb=60/c.grid.bpm,sub=spb/[1,2,4][level],tol=Math.min(.09,sub*.35),out=[];
     for(const p of sel){const k=Math.round((p.t-c.grid.first)/sub),t=c.grid.first+k*sub;
       if(Math.abs(t-p.t)>tol&&level<2)continue;
       const L=out[out.length-1];if(L&&Math.abs(L.t-t)<1e-3){if(p.s>L.s)out[out.length-1]={...p,t};continue}
       out.push({...p,t:Math.abs(t-p.t)<=tol?t:p.t})}
     if(out.length>=8)sel=out;
   }
+  return sel;
+}
+function customChart(c,lanes,level){
+  const spb=c.grid?60/c.grid.bpm:.5,dz=c.design&&c.design[['easy','normal','hard'][level]];
+  if(dz){ // Claude がならべた譜面
+    const T={1:[0,0,0,0,0],2:[0,0,-1,1,1],3:[0,0,1,2,2],4:[0,1,-1,2,3],5:[0,1,2,3,4]}[lanes];let pl=0;
+    const notes=dz.map(n=>{let l=T[n.v];if(l<0)l=lanes===2?1-pl:(pl<=1?2:1);pl=l;return {t:n.t,lane:l}});
+    return {notes,spb,end:c.buf.duration+.5};
+  }
+  const sel=gridSel(c,level);
   const cs=sel.map(n=>n.c).sort((a,b)=>a-b),edges=[];for(let k=1;k<lanes;k++)edges.push(cs[Math.floor(cs.length*k/lanes)]);
   const notes=sel.map(n=>({t:n.t,lane:edges.filter(e=>n.c>=e).length}));
   return {notes,spb,end:c.buf.duration+.5};
