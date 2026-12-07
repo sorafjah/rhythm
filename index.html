@@ -179,11 +179,11 @@ if(S.song==='custom'||!SONGS.some(x=>x.id===S.song))S.song='sakura';
 const save=()=>{try{localStorage.setItem('yukiRhythm',JSON.stringify(S))}catch(e){}};
 
 function renderSettings(){
-  const isC=S.song==='custom'||!!(SONGS.find(x=>x.id===S.song)||{}).audio;
+  const isC=S.song==='custom';
   const lab=k=>GROUPS.find(g=>g.k===k).opts.find(o=>o[0]==S[k])?.[1]||'';
   $('#setSum').textContent=lab('lanes')+'・'+lab('level')+'・'+lab('judge');
   $('#settings').innerHTML=GROUPS.map(g=>`<div class="grp"><span>${g.label}</span><div class="seg">${g.opts.map(([v,l])=>`<button data-k="${g.k}" data-v="${v}" aria-pressed="${S[g.k]==v}" ${g.k==='tempo'&&isC?'disabled':''}>${l}</button>`).join('')}</div>${g.hint?`<p class="hint">${g.hint}</p>`:''}</div>`).join('')+
-  `<div class="grp"><span>タイミングちょうせい</span><div class="off"><input type="range" id="off" min="-200" max="200" step="10" value="${S.offset}" aria-label="タイミングちょうせい"><output id="offOut">${S.offset>0?'+':''}${S.offset} ms</output></div><p class="hint">音がおくれて聞こえるとき（Bluetoothイヤホンなど）は ＋ に。テンポは、音楽ファイルの曲（「＋ じぶんの曲」やリズム用の曲）ではかわりません。</p></div>`;
+  `<div class="grp"><span>タイミングちょうせい</span><div class="off"><input type="range" id="off" min="-200" max="200" step="10" value="${S.offset}" aria-label="タイミングちょうせい"><output id="offOut">${S.offset>0?'+':''}${S.offset} ms</output></div><p class="hint">音がおくれて聞こえるとき（Bluetoothイヤホンなど）は ＋ に。テンポは、「＋ じぶんの曲」ではかわりません。</p></div>`;
   $('#off').oninput=e=>{S.offset=+e.target.value;$('#offOut').textContent=(S.offset>0?'+':'')+S.offset+' ms';save()};
 }
 $('#settings').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b||b.disabled)return;S[b.dataset.k]=+b.dataset.v;save();renderSettings()});
@@ -302,6 +302,37 @@ function loadAudio(song){
   return loads[song.id];
 }
 let starting=false;
+/* 音の高さを変えずにテンポだけ変える（WSOLA） */
+const stretched={};
+function stretchBuf(buf,r){
+  const sr=buf.sampleRate,len=buf.length,nc=buf.numberOfChannels,N=2048,Hs=N/2,Ha=Hs*r,D=4,dl=Math.floor(len/D);
+  const mono=new Float32Array(dl);
+  for(let c=0;c<nc;c++){const d=buf.getChannelData(c);for(let i=0;i<dl;i++)mono[i]+=d[i*D]/nc}
+  const tl=Hs/D,R=Math.round(Hs/D/2),pos=[0];let prev=0;
+  for(let m=1;;m++){
+    const nom=Math.round(m*Ha);if(nom>len-N)break;
+    const t0=Math.floor((prev+Hs)/D);let best=nom,bs=-1e30;
+    const lo=Math.max(0,Math.floor(nom/D)-R),hi=Math.min(Math.floor((len-N)/D),Math.floor(nom/D)+R);
+    for(let c=lo;c<=hi;c++){let dot=0,en=1e-9;for(let i=0;i<tl;i++){const a=mono[c+i];dot+=a*(mono[t0+i]||0);en+=a*a}
+      const sc=dot/Math.sqrt(en);if(sc>bs){bs=sc;best=c*D}}
+    pos.push(best);prev=best;
+  }
+  const outLen=(pos.length+1)*Hs,out=ac.createBuffer(nc,outLen,sr),w=new Float32Array(N);
+  for(let i=0;i<N;i++)w[i]=.5-.5*Math.cos(2*Math.PI*i/N);
+  for(let c=0;c<nc;c++){const d=buf.getChannelData(c),o=out.getChannelData(c);
+    for(let m=0;m<pos.length;m++){const p=pos[m],b=m*Hs;for(let i=0;i<N;i++)o[b+i]+=d[p+i]*w[i]}}
+  return out;
+}
+async function tempoSrc(song,src,r){
+  if(r===1)return src;
+  const key=song.id+'@'+r;
+  if(!stretched[key]){
+    await new Promise(res=>setTimeout(res,30));
+    const buf=stretchBuf(src.buf,r);
+    stretched[key]={name:src.name,buf,peaks:src.peaks.map(p=>({t:p.t/r,s:p.s,c:p.c}))};
+  }
+  return stretched[key];
+}
 async function start(){
   if(starting)return;
   ensureAC();ac.resume();stopAll();cancelAnimationFrame(raf);
@@ -310,7 +341,7 @@ async function start(){
   if(S.song==='custom'&&custom)src=custom;
   else if(song.audio){
     const btn=$('#startBtn'),old=btn.textContent;starting=true;btn.textContent='よみこみ中…';
-    try{src=await loadAudio(song)}catch(e){btn.textContent='よみこめませんでした。もういちど';setTimeout(()=>{btn.textContent=old},2500);starting=false;return}
+    try{src=await tempoSrc(song,await loadAudio(song),S.tempo)}catch(e){btn.textContent='よみこめませんでした。もういちど';setTimeout(()=>{btn.textContent=old},2500);starting=false;return}
     btn.textContent=old;starting=false;
   }
   const isC=!!src;
