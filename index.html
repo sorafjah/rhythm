@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>リズムゲーム♪</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=M+PLUS+Rounded+1c:wght@800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: 明るくたのしい。こどもが迷わない大きなボタンとはっきりした文字
    IDEA: 晴れた空からカラフルなボールが降ってくる音楽あそび
@@ -25,7 +25,10 @@ button:focus-visible,label:focus-within{outline:3px solid var(--sky);outline-off
 .menu{max-width:640px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .hero{position:relative;border-radius:22px;overflow:hidden;background:#bfe6ff;margin-bottom:12px;box-shadow:0 4px 0 rgba(29,42,68,.08)}
 .hero svg{display:block;width:100%;height:auto}
-.hero h1{position:absolute;left:20px;bottom:14px;margin:0;font-size:clamp(26px,6.5vw,40px);line-height:1.05;color:var(--ink);text-shadow:0 2px 0 #fff,0 0 12px #fff}
+.hero h1{position:absolute;left:16px;bottom:10px;margin:0;font-family:'M PLUS Rounded 1c','BIZ UDPGothic',sans-serif;font-weight:800;font-size:clamp(30px,8.4vw,46px);line-height:1.1;letter-spacing:.02em;white-space:nowrap}
+.hero h1 span{display:inline-block;color:var(--c);-webkit-text-stroke:7px #fff;paint-order:stroke fill;text-shadow:0 3px 0 rgba(29,42,68,.18);transform:translateY(var(--y,0)) rotate(var(--r,0deg));animation:hop 2.4s ease-in-out infinite;animation-delay:var(--d,0s)}
+@keyframes hop{0%,100%{transform:translateY(var(--y,0)) rotate(var(--r,0deg))}50%{transform:translateY(calc(var(--y,0) - 4px)) rotate(var(--r,0deg))}}
+@media (prefers-reduced-motion:reduce){.hero h1 span{animation:none}}
 .card{background:var(--card);box-shadow:0 4px 0 rgba(29,42,68,.06);border:1px solid var(--line);border-radius:20px;padding:14px;margin-bottom:12px}
 .card h2{margin:0 0 10px;font-size:18px}
 .songs{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
@@ -53,7 +56,7 @@ button:focus-visible,label:focus-within{outline:3px solid var(--sky);outline-off
       <use href="#st" x="250" y="40"/><use href="#st" x="330" y="90" transform="scale(1)"/><use href="#st" x="190" y="100"/>
       <path d="M0 158 Q150 122 320 150 T640 150 V190 H0Z" fill="#7ad9a8"/><path d="M0 175 Q220 150 420 172 T640 172 V190 H0Z" fill="#4cc28a"/>
     </svg>
-    <h1>リズムゲーム♪</h1>
+    <h1 aria-label="リズムゲーム"><span style="--c:#ff5c8a;--r:-4deg;--y:0px;--d:0.00s">リ</span><span style="--c:#ffb21e;--r:3deg;--y:-3px;--d:0.15s">ズ</span><span style="--c:#3fa9f5;--r:-3deg;--y:1px;--d:0.30s">ム</span><span style="--c:#2ec4a0;--r:4deg;--y:-2px;--d:0.45s">ゲ</span><span style="--c:#a77bff;--r:-2deg;--y:0px;--d:0.60s">ー</span><span style="--c:#ff5c8a;--r:3deg;--y:-3px;--d:0.75s">ム</span><span style="--c:#ffb21e;--r:-5deg;--y:-1px;--d:0.90s">♪</span></h1>
   </div>
 
   <section class="card">
