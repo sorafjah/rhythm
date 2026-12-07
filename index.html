@@ -181,11 +181,12 @@ let custom=null;const UP=$('#upLabel');
 const GROUPS=[
  {k:'lanes',label:'れつのかず',opts:[[1,'1れつ'],[2,'2れつ'],[3,'3れつ'],[4,'4れつ'],[5,'5れつ']]},
  {k:'level',label:'むずかしさ',opts:[[0,'かんたん'],[1,'ふつう'],[2,'むずかしい']]},
+ {k:'judge',label:'ヒットのきびしさ',hint:'ゆるい：ずれていても「ぴったり」になりやすい。きびしい：ほんとうにぴったりでないと「ぴったり」にならない。',opts:[[1.6,'ゆるい'],[1,'ふつう'],[.65,'きびしい']]},
  {k:'tempo',label:'曲のテンポ',opts:[[.75,'ゆっくり'],[1,'ふつう'],[1.2,'はやい']]},
  {k:'fall',label:'おちてくるはやさ',opts:[[2.3,'ゆっくり'],[1.6,'ふつう'],[1.1,'はやい']]},
  {k:'tap',label:'タップしたときの音',opts:[[1,'あり'],[0,'なし']]}
 ];
-let S={lanes:3,level:1,tempo:1,fall:1.6,tap:1,offset:0,song:'jingle'};
+let S={lanes:3,level:1,judge:1,tempo:1,fall:1.6,tap:1,offset:0,song:'jingle'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('yukiRhythm')||'{}'))}catch(e){}
 if(S.song==='custom')S.song='sakura';
 const save=()=>{try{localStorage.setItem('yukiRhythm',JSON.stringify(S))}catch(e){}};
@@ -193,8 +194,8 @@ const save=()=>{try{localStorage.setItem('yukiRhythm',JSON.stringify(S))}catch(e
 function renderSettings(){
   const isC=S.song==='custom';
   const lab=k=>GROUPS.find(g=>g.k===k).opts.find(o=>o[0]==S[k])?.[1]||'';
-  $('#setSum').textContent=lab('lanes')+'・'+lab('level')+'・おちる'+lab('fall');
-  $('#settings').innerHTML=GROUPS.map(g=>`<div class="grp"><span>${g.label}</span><div class="seg">${g.opts.map(([v,l])=>`<button data-k="${g.k}" data-v="${v}" aria-pressed="${S[g.k]==v}" ${g.k==='tempo'&&isC?'disabled':''}>${l}</button>`).join('')}</div></div>`).join('')+
+  $('#setSum').textContent=lab('lanes')+'・'+lab('level')+'・'+lab('judge');
+  $('#settings').innerHTML=GROUPS.map(g=>`<div class="grp"><span>${g.label}</span><div class="seg">${g.opts.map(([v,l])=>`<button data-k="${g.k}" data-v="${v}" aria-pressed="${S[g.k]==v}" ${g.k==='tempo'&&isC?'disabled':''}>${l}</button>`).join('')}</div>${g.hint?`<p class="hint">${g.hint}</p>`:''}</div>`).join('')+
   `<div class="grp"><span>タイミングちょうせい</span><div class="off"><input type="range" id="off" min="-200" max="200" step="10" value="${S.offset}" aria-label="タイミングちょうせい"><output id="offOut">${S.offset>0?'+':''}${S.offset} ms</output></div><p class="hint">音がおくれて聞こえるとき（Bluetoothイヤホンなど）は ＋ に。テンポは「じぶんの曲」ではかわりません。</p></div>`;
   $('#off').oninput=e=>{S.offset=+e.target.value;$('#offOut').textContent=(S.offset>0?'+':'')+S.offset+' ms';save()};
 }
@@ -309,7 +310,7 @@ function start(){
   ensureAC();ac.resume();stopAll();cancelAnimationFrame(raf);
   const isC=S.song==='custom'&&custom,song=SONGS.find(s=>s.id===S.song)||SONGS[0];
   const chart=isC?customChart(custom,S.lanes,S.level):builtinChart(song,S.lanes,S.level,S.tempo);
-  const k=S.level===0?1.4:1;
+  const k=S.judge;
   G={chart,notes:chart.notes.map(n=>({...n,done:false})),name:isC?custom.name:song.name,
      W:{p:.055*k,g:.1*k,o:.15*k},idx:0,score:0,combo:0,max:0,c:{perfect:0,great:0,good:0,miss:0},
      fx:[],label:null,flash:Array(S.lanes).fill(-1e9),paused:false,over:false};
